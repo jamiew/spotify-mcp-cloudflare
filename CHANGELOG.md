@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A local server or login that was killed outright no longer leaves the token store locked until someone removes `owner.lock` by hand. The next start takes over a lock whose recorded owner process has exited; a running owner, even a suspended one, still keeps it. This bit MCP clients that probe the protocol version on a throwaway server first: `tsx` force-kills a server that doesn't acknowledge SIGTERM within 30 ms, which happens on a busy machine, and the real server then refused to start.
+
 ## 2026-12-04 — 0.9.4
 
 - Update `cross-spawn` to fix two Windows security advisories for local Node.js installs. The hosted Cloudflare Worker is not affected.

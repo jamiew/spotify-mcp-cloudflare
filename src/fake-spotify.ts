@@ -31,7 +31,8 @@ export function fakeSpotify(
 	const fetchImpl: typeof fetch = async (input, init) => {
 		const req = new Request(input, init);
 		const url = new URL(req.url);
-		const bodyText = await req.text();
+		// Decoded by hand: workerd warns about .text() on the cover upload's image/jpeg body.
+		const bodyText = new TextDecoder().decode(await req.arrayBuffer());
 		const signal = init?.signal ?? undefined;
 		const record: SeenRequest = {
 			method: req.method,

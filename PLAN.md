@@ -55,9 +55,9 @@ user's cache automatically to force it.
 A branch push opens CI but does not deploy: deployment is gated on `main` and
 `DEPLOY_ENABLED`. Do not publish, merge or deploy as part of a code-only update.
 
-On `main`, `pnpm check` passes 174 workerd tests (tool surface on three
+On `main`, `pnpm check` passes 193 workerd tests (tool surface on three
 protocol lanes, plus real grants, refresh, rotation, revocation and stale-token
-401s) and nine Node tests, with a 307.2 KiB gzip bundle. One Node test launches
+401s) and 13 Node tests, with a 323.4 KiB gzip bundle. One Node test launches
 the `spotify-local` entry from `.mcp.json` on both eras with synthetic tokens and
 checks every tool's behavior hints. The actual stdio
 process serves 44 tools and three prompts on both eras with synthetic tokens, and
