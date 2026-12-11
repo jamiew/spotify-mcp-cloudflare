@@ -109,9 +109,10 @@ describe(".mcp.json local entry", () => {
 				new StdioClientTransport({
 					command: expand(entry.command),
 					args: entry.args.map(expand),
+					// A private HOME keeps the default token directory out of reach too.
 					env: withClientId
 						? { SPOTIFY_CLIENT_ID: "synthetic-client", SPOTIFY_MCP_STATE_DIR: directory }
-						: {},
+						: { HOME: directory },
 				}),
 			);
 			try {
@@ -120,7 +121,7 @@ describe(".mcp.json local entry", () => {
 				expect(result.isError).toBe(true);
 				expect(JSON.stringify(result.content)).toMatch(/SPOTIFY_CLIENT_ID.*pnpm run login/);
 				// No lock is held, so pnpm run login can run while this server does.
-				expect(await readdir(directory)).not.toContain("owner.lock");
+				expect(await readdir(directory, { recursive: true })).toEqual([]);
 			} finally {
 				await client.close();
 			}

@@ -1,5 +1,7 @@
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { once } from "node:events";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -194,6 +196,19 @@ describe("local token ownership and rotation", () => {
 		});
 		await replacement.clear();
 		expect(await replacement.read()).toBeNull();
+	});
+
+	it("takes over a lock whose owner process no longer exists", async () => {
+		const directory = await mkdtemp(join(tmpdir(), "spotify-local-test-"));
+		directories.push(directory);
+		// What a SIGKILLed owner leaves behind: the lock, naming a process that has exited.
+		const owner = spawn(process.execPath, ["-e", ""]);
+		await once(owner, "exit");
+		await mkdir(join(directory, "owner.lock"));
+		await writeFile(join(directory, "owner.lock", "pid"), `${owner.pid}\n`);
+		stores.push(await LocalTokenStore.acquire(directory));
+		// The new lock names a live owner, so it isn't taken over in turn.
+		await expect(LocalTokenStore.acquire(directory)).rejects.toThrow("already in use");
 	});
 
 	it("does not reuse a consumed refresh grant when persisting its rotation fails", async () => {

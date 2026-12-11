@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, mkdir, open, rename, rmdir, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, open, readFile, rename, rmdir, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { z } from "zod";
@@ -18,6 +18,16 @@ export type LocalTokens = z.infer<typeof tokenSchema>;
 
 function hasCode(error: unknown, code: string): boolean {
 	return error instanceof Error && "code" in error && error.code === code;
+}
+
+/** Signal 0 probes for a process without touching it; EPERM means it exists under another user. */
+function isRunning(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return !hasCode(error, "ESRCH");
+	}
 }
 
 export function stateDirectory(): string {
@@ -52,14 +62,14 @@ export class LocalTokenStore {
 			);
 		}
 		const store = new LocalTokenStore(directory);
-		try {
-			await mkdir(store.lockPath, { mode: 0o700 });
-		} catch (error) {
-			if (!hasCode(error, "EEXIST")) throw error;
+		if (!(await store.createLock())) {
 			// Never reclaim a lock on a timer: a suspended owner can still rotate a token.
-			throw new Error(
-				`Spotify local credentials are already in use. Stop the other server/login first. If it crashed, confirm no process is using this store before removing ${store.lockPath}.`,
-			);
+			// An owner that no longer exists can't, however it ended (SIGKILL included).
+			if (!(await store.releaseDeadOwner()) || !(await store.createLock())) {
+				throw new Error(
+					`Spotify local credentials are already in use. Stop the other server/login first. If it crashed, confirm no process is using this store before removing ${store.lockPath}.`,
+				);
+			}
 		}
 		try {
 			await writeFile(join(store.lockPath, "pid"), `${process.pid}\n`, { mode: 0o600, flag: "wx" });
@@ -68,6 +78,44 @@ export class LocalTokenStore {
 			throw error;
 		}
 		return store;
+	}
+
+	private async createLock(): Promise<boolean> {
+		try {
+			await mkdir(this.lockPath, { mode: 0o700 });
+			return true;
+		} catch (error) {
+			if (hasCode(error, "EEXIST")) return false;
+			throw error;
+		}
+	}
+
+	/**
+	 * Removes the lock when its recorded owner process is gone, and says whether the lock may
+	 * now be free. Reclaimers take turns, so none can remove a lock another just created.
+	 */
+	private async releaseDeadOwner(): Promise<boolean> {
+		const turn = `${this.lockPath}.reclaim`;
+		try {
+			await mkdir(turn, { mode: 0o700 });
+		} catch (error) {
+			if (hasCode(error, "EEXIST")) return false;
+			throw error;
+		}
+		try {
+			const pidPath = join(this.lockPath, "pid");
+			const owner = Number(await readFile(pidPath, "utf8"));
+			if (!Number.isSafeInteger(owner) || owner <= 0 || isRunning(owner)) return false;
+			await unlink(pidPath);
+			await rmdir(this.lockPath);
+			return true;
+		} catch (error) {
+			// The owner released the lock meanwhile, or hasn't written its pid yet: retrying settles which.
+			if (hasCode(error, "ENOENT")) return true;
+			throw error;
+		} finally {
+			await rmdir(turn);
+		}
 	}
 
 	private ensureOpen(): void {

@@ -67,8 +67,10 @@ Only one process may own a token directory. Disconnect your MCP client before
 reauthorizing with `pnpm run login` or signing out with `pnpm signout`. Reauthorize
 after scope changes; refreshing cannot add permissions. Signout deletes local
 tokens, but revoke the app in Spotify's account settings to withdraw upstream
-access too. After a crash, remove `owner.lock` only after confirming its owner is
-gone. Never share token directories or expose stdio as a multi-user HTTP service.
+access too. The next start takes over a lock whose owner process has exited, even
+one that was killed outright. If startup still reports the store in use, remove
+`owner.lock` only after confirming no process is using it. Never share token
+directories or expose stdio as a multi-user HTTP service.
 
 ## Self-host a Worker
 
@@ -237,8 +239,8 @@ rules, and [CHANGELOG.md](CHANGELOG.md) for changes.
 
 ## Credits
 
-[MIT license](LICENSE). The remote auth layer originated in
-[lassejlv/spotify-mcp](https://github.com/lassejlv/spotify-mcp); tool/API design was
+[MIT license](LICENSE). The remote auth layer originated in lassejlv/spotify-mcp by
+[lassejlv](https://github.com/lassejlv), since removed from GitHub; tool/API design was
 informed by [markandeyay/spotify-mcp](https://github.com/markandeyay/spotify-mcp).
 Attribution is not permission to copy other projects: review their licenses first.
 Banner created with [Glif](https://glif.app).
