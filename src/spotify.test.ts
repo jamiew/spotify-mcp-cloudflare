@@ -50,7 +50,7 @@ describe("SpotifyClient", () => {
 		await expect(client.request("/thing", nameSchema)).rejects.toThrow(SpotifyAuthError);
 	});
 
-	it("honors a short Retry-After before retrying", async () => {
+	it.each([2, 5])("waits the full %i seconds before retrying", async (seconds) => {
 		const waits: number[] = [];
 		let calls = 0;
 		const { client } = makeClient(
@@ -58,7 +58,7 @@ describe("SpotifyClient", () => {
 				"GET /v1/thing": () => {
 					calls += 1;
 					return calls === 1
-						? Response.json({}, { status: 429, headers: { "Retry-After": "2" } })
+						? Response.json({}, { status: 429, headers: { "Retry-After": String(seconds) } })
 						: Response.json({ name: "ok" });
 				},
 			},
@@ -70,7 +70,7 @@ describe("SpotifyClient", () => {
 		);
 		const res = await client.request("/thing", nameSchema);
 		expect(res.name).toBe("ok");
-		expect(waits).toEqual([2000]);
+		expect(waits).toEqual([seconds * 1000]);
 	});
 
 	it("surfaces a long Retry-After without issuing an early retry", async () => {
