@@ -10,6 +10,9 @@ const MAX_RATE_LIMIT_RETRIES = 2;
 const MAX_RETRY_AFTER_SECONDS = 5;
 /** Deadline for one upstream attempt, headers and body together. */
 const DEFAULT_TIMEOUT_MS = 15_000;
+/** Redirects an external fetch (cover art) may follow before giving up. */
+const MAX_EXTERNAL_REDIRECTS = 5;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 export class SpotifyApiError extends Error {
 	constructor(
@@ -96,6 +99,25 @@ export interface SpotifyClientOptions {
 	/** Cancels in-flight requests and retry waits, usually the MCP request's signal. */
 	signal?: AbortSignal;
 	timeoutMs?: number;
+	/**
+	 * Vets every host an external fetch reaches, redirects included, and
+	 * rejects to refuse it. Local mode refuses private and loopback networks;
+	 * a Worker can't reach those, so it passes none.
+	 */
+	checkExternalHost?: (hostname: string) => Promise<void>;
+}
+
+/** Settles with `work`, or rejects as soon as `signal` aborts. */
+async function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+	signal.throwIfAborted();
+	const aborted = Promise.withResolvers<never>();
+	const onAbort = () => aborted.reject(signal.reason);
+	signal.addEventListener("abort", onAbort, { once: true });
+	try {
+		return await Promise.race([work, aborted.promise]);
+	} finally {
+		signal.removeEventListener("abort", onAbort);
+	}
 }
 
 function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -144,12 +166,45 @@ export class SpotifyClient {
 	}
 
 	/**
-	 * Fetches any URL, such as cover art, under this client's cancellation and
-	 * deadline. Readers of the body should check the returned signal too.
+	 * Fetches any https URL, such as cover art, under this client's
+	 * cancellation and deadline. Redirects are followed by hand so each hop
+	 * gets the same https and host checks as the first. Readers of the body
+	 * should check the returned signal too.
 	 */
 	async fetchExternal(url: string): Promise<{ response: Response; signal: AbortSignal }> {
 		const signal = this.attemptSignal();
-		return { response: await this.fetchImpl(url, { signal }), signal };
+		let target: URL;
+		try {
+			target = new URL(url);
+		} catch {
+			throw new Error("That is not a valid URL.");
+		}
+		for (let redirects = 0; ; redirects++) {
+			if (target.protocol !== "https:") {
+				throw new Error(
+					redirects === 0
+						? "The URL must use https."
+						: "The URL redirected to a non-https address, which this server won't follow.",
+				);
+			}
+			if (this.options.checkExternalHost) {
+				await untilAborted(this.options.checkExternalHost(target.hostname), signal);
+			}
+			const response = await this.fetchImpl(target.href, { signal, redirect: "manual" });
+			const location = response.headers.get("Location");
+			if (!REDIRECT_STATUSES.has(response.status) || location === null) {
+				return { response, signal };
+			}
+			await response.body?.cancel();
+			if (redirects === MAX_EXTERNAL_REDIRECTS) {
+				throw new Error(`The URL redirected more than ${MAX_EXTERNAL_REDIRECTS} times.`);
+			}
+			try {
+				target = new URL(location, target);
+			} catch {
+				throw new Error("The URL redirected to an invalid address.");
+			}
+		}
 	}
 
 	private attemptSignal(): AbortSignal {
@@ -164,15 +219,9 @@ export class SpotifyClient {
 	 */
 	private async token(get: () => Promise<string>): Promise<string> {
 		const signal = this.attemptSignal();
+		// Checked before get() so an aborted call never starts a refresh.
 		signal.throwIfAborted();
-		const aborted = Promise.withResolvers<never>();
-		const onAbort = () => aborted.reject(signal.reason);
-		signal.addEventListener("abort", onAbort, { once: true });
-		try {
-			return await Promise.race([get(), aborted.promise]);
-		} finally {
-			signal.removeEventListener("abort", onAbort);
-		}
+		return untilAborted(get(), signal);
 	}
 
 	/** Request and Zod-parse a JSON response. Empty bodies parse as undefined. */

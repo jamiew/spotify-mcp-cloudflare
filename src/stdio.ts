@@ -1,5 +1,6 @@
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { LocalTokenProvider, login } from "./local/auth";
+import { assertPublicHost } from "./local/public-host";
 import { LocalTokenStore, stateDirectory } from "./local/token-store";
 import { createSpotifyServer } from "./server";
 import { SpotifyClient, type TokenProvider } from "./spotify";
@@ -59,7 +60,10 @@ async function main(): Promise<void> {
 			await store?.close();
 			store = undefined;
 		}
-		const client = new SpotifyClient({ tokenProvider: provider ?? notSetUp });
+		const client = new SpotifyClient({
+			tokenProvider: provider ?? notSetUp,
+			checkExternalHost: assertPublicHost,
+		});
 		// One server per connection; the opening exchange picks the protocol era.
 		const stopped = Promise.withResolvers<void>();
 		const stop = () => stopped.resolve();

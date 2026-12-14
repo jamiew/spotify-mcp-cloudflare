@@ -764,9 +764,7 @@ export function registerTools(server: McpServer, sp: () => SpotifyClient) {
 			outputSchema: outputSchemas.set_playlist_cover,
 		},
 		guard(async ({ playlist_id, image_url }, spotify) => {
-			if (!image_url.startsWith("https://")) {
-				return toolError("image_url must be an https URL.");
-			}
+			// fetchExternal holds image_url and every redirect to https.
 			await setPlaylistCover(spotify, playlist_id, await fetchCoverAsBase64(spotify, image_url));
 			return okText("Cover art updated. Spotify can take a minute to show it everywhere.");
 		}),
