@@ -182,7 +182,8 @@ or grant permission to send Spotify content to a model:
 - `get_show_episodes` includes each episode's resume point. That needs the
   `user-read-playback-position` permission, so reconnect once after upgrading.
 - `set_playlist_cover` accepts an HTTPS JPEG URL and enforces Spotify's 256 KB
-  encoded-payload cap, about 192 KB of JPEG.
+  encoded-payload cap, about 192 KB of JPEG. Redirects must stay on https, and
+  the local server won't fetch from loopback, private or link-local addresses.
 - Tool annotations are client hints, not authorization or human approval.
   Playlist removal asks for confirmation when the client supports form
   elicitation; decline, cancel or failure blocks removal. Older (2025-era)

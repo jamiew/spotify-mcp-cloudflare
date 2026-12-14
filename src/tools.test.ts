@@ -654,6 +654,56 @@ describe.each(LANES)("registerTools over %s", (lane) => {
 			expect(seen.at(-1)).toMatchObject({ contentType: "image/jpeg", body: "/9j/2Q==" });
 		});
 
+		it("follows a redirect to another https image", async () => {
+			const { call, seen } = await connect({
+				"GET /c.jpg": () =>
+					new Response(null, { status: 302, headers: { Location: "/moved.jpg" } }),
+				"GET /moved.jpg": () =>
+					new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { headers: jpeg }),
+				"PUT /v1/playlists/p1/images": () => new Response(null, { status: 202 }),
+			});
+			expect(await setCover(call)).not.toHaveProperty("isError", true);
+			expect(seen.at(-1)).toMatchObject({ contentType: "image/jpeg", body: "/9j/2Q==" });
+		});
+
+		it("refuses a redirect to plain http without fetching it", async () => {
+			const { call, seen } = await connect({
+				"GET /c.jpg": () =>
+					new Response(null, {
+						status: 301,
+						headers: { Location: "http://127.0.0.1/insecure.jpg" },
+					}),
+				"GET /insecure.jpg": () => new Response(new Uint8Array([0xff, 0xd8]), { headers: jpeg }),
+			});
+			expect(await setCover(call)).toMatchObject({
+				isError: true,
+				content: [{ text: expect.stringContaining("non-https") }],
+			});
+			expect(seen.map((s) => s.path)).toEqual(["/c.jpg"]);
+		});
+
+		it("refuses a plain http image_url", async () => {
+			const { call, seen } = await connect({});
+			expect(
+				await call("set_playlist_cover", {
+					playlist_id: "p1",
+					image_url: "http://example.com/c.jpg",
+				}),
+			).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("https") }] });
+			expect(seen).toEqual([]);
+		});
+
+		it("gives up on a redirect loop", async () => {
+			const { call, seen } = await connect({
+				"GET /c.jpg": () => new Response(null, { status: 302, headers: { Location: "/c.jpg" } }),
+			});
+			expect(await setCover(call)).toMatchObject({
+				isError: true,
+				content: [{ text: expect.stringContaining("redirected more than 5 times") }],
+			});
+			expect(seen).toHaveLength(6);
+		});
+
 		it("stops reading an oversized body that declares no length", async () => {
 			let pulls = 0;
 			const endless = new ReadableStream<Uint8Array>({
