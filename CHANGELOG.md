@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026-12-14 — 0.9.5
 
 - `set_playlist_cover` checks every redirect, not just the URL it was given: each hop must be https, and after five it gives up. The local stdio server also refuses image hosts that resolve to loopback, private, link-local or other non-public addresses, such as `localhost`, `169.254.169.254` or the LAN, so a cover URL can't make it request services on your machine or network. The hosted Worker can't reach those networks.
 - A local server or login that was killed outright no longer leaves the token store locked until someone removes `owner.lock` by hand. The next start takes over a lock whose recorded owner process has exited; a running owner, even a suspended one, still keeps it. This bit MCP clients that probe the protocol version on a throwaway server first: `tsx` force-kills a server that doesn't acknowledge SIGTERM within 30 ms, which happens on a busy machine, and the real server then refused to start.
