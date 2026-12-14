@@ -33,10 +33,6 @@ grant new scopes rather than deleting their cached credentials.
 
 ## Remaining decisions
 
-- Before deploying SDK v2, count live grant resources (command in the
-  `workers-oauth-provider` migration guide). Grants bound to `/sse` or the bare
-  origin sign in once; `/mcp` grants keep working. Then run `pnpm e2e` and check
-  a refresh on an existing session.
 - Evaluate CIMD: it needs the `global_fetch_strictly_public` compatibility flag
   and `clientIdMetadataDocumentEnabled`. Keep DCR for current clients.
 - 2025-era remote clients can't be asked to confirm removal over stateless HTTP.
