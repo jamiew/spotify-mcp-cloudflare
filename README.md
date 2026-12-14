@@ -234,8 +234,7 @@ its values, and run `pnpm dev`. Register `http://127.0.0.1:8788/callback` in Spo
 tests use a fake Spotify upstream and do not prove live compatibility. The e2e
 cache `.e2e-auth.json` and its private `.bak` files contain credentials.
 Use `pnpm api:watch` to find unreviewed Spotify changes; use `--accept` only after
-reading them. See [CLAUDE.md](CLAUDE.md) for contribution and live-verification
-rules, and [CHANGELOG.md](CHANGELOG.md) for changes.
+reading them. See the [changelog](CHANGELOG.md) for past fixes.
 
 ## Credits
 

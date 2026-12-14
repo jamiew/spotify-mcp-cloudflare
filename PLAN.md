@@ -25,55 +25,11 @@ each user's Spotify tokens: `tokenExchangeCallback` renews Spotify on MCP refres
 and writes the result back. Local mode must not import Cloudflare-only modules or
 share one person's tokens with other users.
 
-## Completed API corrections
+## Before deploying
 
-- `QUOTA_EXCEEDED` is surfaced without retry. Development Mode quota is shared
-  across the developer account. No universal reset time is promised.
-- Ordinary rate limits are retried only when the full `Retry-After` fits the
-  bounded wait; longer waits are returned to the caller without retrying early.
-- Account allowlists accept email, user ID and immutable account ID. Prefer IDs.
-- Redirect documentation uses `127.0.0.1`, not `localhost`.
-- Local login instructions explicitly run `pnpm run login`, not pnpm's registry login.
-- Invalid OAuth clients and redirects fail locally without redirecting. Other
-  authorization validation errors redirect only after provider validation.
-- E2e cached registrations with a mismatched callback require fresh registration
-  and consent after an exclusive, private backup; old tokens are not reused.
-- Generic library routes use URI query parameters; `check_library` is implemented.
-- Optional restricted-response fields and missing/local playlist positions remain
-  intact. The February endpoint rollout for older integrations was postponed;
-  date alone does not establish an app's regime.
-
-## Verification and release gates
-
-Offline tests once passed while every production tool failed. Run `pnpm check`,
-then exercise the actual local process and remote workerd surface. Mocked upstream
-requests establish request shapes and failure behavior, not Spotify acceptance.
-Before deploying auth/client/scope changes, verify authenticated live reads,
-refresh and reauthorization. Scope changes require new consent; never delete a
-user's cache automatically to force it.
-
-A branch push opens CI but does not deploy: deployment is gated on `main` and
-`DEPLOY_ENABLED`. Do not publish, merge or deploy as part of a code-only update.
-
-On `main`, `pnpm check` passes 193 workerd tests (tool surface on three
-protocol lanes, plus real grants, refresh, rotation, revocation and stale-token
-401s) and 13 Node tests, with a 323.4 KiB gzip bundle. One Node test launches
-the `spotify-local` entry from `.mcp.json` on both eras with synthetic tokens and
-checks every tool's behavior hints. The actual stdio
-process serves 44 tools and three prompts on both eras with synthetic tokens, and
-asks for and honors a declined removal on each. `wrangler dev` serves the `/mcp`
-resource metadata and 404s `/sse`. Not yet run: `pnpm e2e` against a deployment
-of SDK v2, which needs Spotify consent in a browser.
-
-Fresh native PKCE consent, real upstream refresh, private token persistence and
-all 17 read tools pass through the actual stdio entrypoint. All 14 non-playback
-write tools pass with disposable playlists and restored library membership.
-Python passes its 17 read tools, eight non-playback writes, six resources and five prompts.
-The deployed 0.7.0 Worker passes all 17 read tools and 14 non-playback write tools,
-including confirmed removal and cover upload. Temporary playlists were unfollowed
-and original library membership restored. Mismatched OAuth redirects return 400
-without a redirect. Native 0.7.0 also passes all 17 read tools.
-Playback and queue writes remain intentionally untested without explicit permission.
+Verify live reads, token refresh and reauthorization on both transports.
+Offline tests passed once while every production tool failed. Ask users to
+grant new scopes rather than deleting their cached credentials.
 
 ## Remaining decisions
 
