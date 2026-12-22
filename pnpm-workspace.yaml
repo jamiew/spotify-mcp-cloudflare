@@ -22,3 +22,7 @@ overrides:
   # GHSA-37g9-w4hg-h9qr: miniflare (wrangler, the vitest workers plugin) pins
   # ws 8.21.0. Dev-only; drop once miniflare's pin reaches 8.23.0.
   "miniflare>ws": "^8.23.0"
+  # GHSA-p4f5-76q4-ffq7 (critical): vite 8.3.0-8.3.6 dev server allows remote
+  # code execution when network-exposed. vite is an auto-installed peer of agents
+  # and vitest, which `pnpm update` won't move. Drop once the peer clears 8.3.7.
+  "vite@>=8.3.0 <8.3.7": "~8.3.8"
