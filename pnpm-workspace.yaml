@@ -7,3 +7,6 @@ allowBuilds:
 # once its upstream range reaches 0.18.2.
 overrides:
   "katex@<0.18.2": "^0.18.2"
+  # miniflare (dev only, through wrangler and the vitest plugin) pins ws 8.23.1, which has
+  # four high DoS advisories. Drop this once miniflare ships 8.23.4 or later.
+  "ws@>=8.0.0 <8.23.4": "^8.23.4"
